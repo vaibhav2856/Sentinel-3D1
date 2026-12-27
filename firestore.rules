@@ -1,0 +1,169 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStrLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isStrLen(data.displayName, 1, 100)
+        && isStrLen(data.email, 3, 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKnownPerson(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'batch', 'photoDataUrl', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'batch', 'photoDataUrl', 'ageEstimate', 'genderEstimate', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isStrLen(data.name, 1, 100)
+        && isStrLen(data.batch, 1, 64)
+        && isStrLen(data.photoDataUrl, 20, 65000)
+        && (!('ageEstimate' in data) || isStrLen(data.ageEstimate, 0, 24))
+        && (!('genderEstimate' in data) || isStrLen(data.genderEstimate, 0, 24))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSurveillanceEvent(data, userId) {
+      return data.keys().hasAll(['ownerId', 'dateTime', 'date', 'time', 'event', 'camera', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'dateTime', 'date', 'time', 'event', 'camera',
+          'personName', 'batch', 'trackId', 'species', 'ageEstimate',
+          'genderEstimate', 'confidence', 'arduinoValue', 'savedPath', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isStrLen(data.dateTime, 8, 32)
+        && isStrLen(data.date, 8, 16)
+        && isStrLen(data.time, 5, 16)
+        && isStrLen(data.event, 2, 80)
+        && isStrLen(data.camera, 1, 32)
+        && (!('personName' in data) || isStrLen(data.personName, 0, 100))
+        && (!('batch' in data) || isStrLen(data.batch, 0, 64))
+        && (!('trackId' in data) || isStrLen(data.trackId, 0, 32))
+        && (!('species' in data) || isStrLen(data.species, 0, 48))
+        && (!('ageEstimate' in data) || isStrLen(data.ageEstimate, 0, 24))
+        && (!('genderEstimate' in data) || isStrLen(data.genderEstimate, 0, 24))
+        && (!('confidence' in data) || isStrLen(data.confidence, 0, 16))
+        && (!('arduinoValue' in data) || isStrLen(data.arduinoValue, 0, 64))
+        && (!('savedPath' in data) || isStrLen(data.savedPath, 0, 240))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedCapture(data, userId) {
+      return data.keys().hasAll(['ownerId', 'camera', 'personName', 'status', 'bodyDataUrl', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'camera', 'personName', 'batch', 'status',
+          'ageEstimate', 'genderEstimate', 'confidence', 'bodyDataUrl', 'faceDataUrl', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isStrLen(data.camera, 1, 32)
+        && isStrLen(data.personName, 1, 100)
+        && (!('batch' in data) || isStrLen(data.batch, 0, 64))
+        && data.status in ['known', 'unknown', 'pending']
+        && (!('ageEstimate' in data) || isStrLen(data.ageEstimate, 0, 24))
+        && (!('genderEstimate' in data) || isStrLen(data.genderEstimate, 0, 24))
+        && (!('confidence' in data) || isStrLen(data.confidence, 0, 16))
+        && isStrLen(data.bodyDataUrl, 20, 65000)
+        && (!('faceDataUrl' in data) || isStrLen(data.faceDataUrl, 0, 65000))
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+
+      match /knownPeople/{personId} {
+        allow get: if isValidId(userId) && isValidId(personId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(personId)
+          && isOwner(userId)
+          && isValidKnownPerson(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(personId)
+          && isOwner(userId)
+          && isValidKnownPerson(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'batch', 'photoDataUrl', 'ageEstimate', 'genderEstimate']);
+        allow delete: if isValidId(userId) && isValidId(personId) && isOwner(userId);
+      }
+
+      match /events/{eventId} {
+        allow get: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(eventId)
+          && isOwner(userId)
+          && isValidSurveillanceEvent(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+      }
+
+      match /captures/{captureId} {
+        allow get: if isValidId(userId) && isValidId(captureId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(captureId)
+          && isOwner(userId)
+          && isValidSavedCapture(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(captureId) && isOwner(userId);
+      }
+    }
+  }
+}

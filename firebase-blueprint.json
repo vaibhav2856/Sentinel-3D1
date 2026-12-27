@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated operator workspace profile metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "KnownPerson": {
+      "title": "KnownPerson",
+      "description": "Enrolled known individual with batch ID and reference thumbnail.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "batch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 65000
+        },
+        "ageEstimate": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "genderEstimate": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "batch", "photoDataUrl", "createdAt"]
+    },
+    "SurveillanceEvent": {
+      "title": "SurveillanceEvent",
+      "description": "Logged detection, alert, or manual capture audit row.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateTime": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32
+        },
+        "date": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 16
+        },
+        "time": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 16
+        },
+        "event": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "camera": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "personName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "batch": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "trackId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "species": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "ageEstimate": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "genderEstimate": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "confidence": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "arduinoValue": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "savedPath": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "dateTime", "date", "time", "event", "camera", "createdAt"]
+    },
+    "SavedCapture": {
+      "title": "SavedCapture",
+      "description": "Manually saved person crop, face crop, and classification metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "camera": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "personName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "batch": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["known", "unknown", "pending"]
+        },
+        "ageEstimate": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "genderEstimate": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "confidence": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "bodyDataUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 65000
+        },
+        "faceDataUrl": {
+          "type": "string",
+          "maxLength": 65000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "camera", "personName", "status", "bodyDataUrl", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile root document."
+    },
+    "/users/{userId}/knownPeople/{personId}": {
+      "schema": { "$ref": "#/entities/KnownPerson" },
+      "description": "Enrolled known people belonging to the user."
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/SurveillanceEvent" },
+      "description": "Surveillance event log rows belonging to the user."
+    },
+    "/users/{userId}/captures/{captureId}": {
+      "schema": { "$ref": "#/entities/SavedCapture" },
+      "description": "Manually saved subject captures belonging to the user."
+    }
+  }
+}

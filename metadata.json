@@ -1,0 +1,6 @@
+{
+  "name": "Sentinel 3D Cloud",
+  "description": "Zero-install cloud surveillance platform with live AI vision detection, known-person matching, click-to-crop inspection, CSV audit logs, and REST API.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
